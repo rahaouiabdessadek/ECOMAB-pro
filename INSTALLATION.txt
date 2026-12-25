@@ -1,0 +1,11 @@
+ECOMAB PRO — version PWA
+
+Cette version peut être installée comme application sur Android et ordinateur depuis un navigateur compatible.
+
+IMPORTANT : le site doit être publié sur une adresse HTTPS pour permettre l'installation PWA. Ouvrez ensuite l'adresse dans Chrome/Edge :
+- Android : menu ⋮ > Installer l'application (ou Ajouter à l'écran d'accueil).
+- Ordinateur : icône Installer dans la barre d'adresse ou menu du navigateur > Installer ECOMAB PRO.
+
+Les données actuelles restent enregistrées localement dans le navigateur de chaque appareil. La synchronisation entre appareils n'est pas encore activée : elle nécessite un backend/cloud et une configuration sécurisée. Sauvegardez/exportez vos données régulièrement.
+
+Ce paquet n'est pas un fichier APK. Il s'agit d'une application web installable (PWA).
