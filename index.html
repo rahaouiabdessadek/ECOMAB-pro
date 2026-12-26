@@ -21,16 +21,58 @@ if ("serviceWorker" in navigator) {
 </aside><main id="main"></main></div></div>
 <script>
 const KEY='ecomab_pro_v1';let db=load();let page='dashboard';let editingProduct=null,editingRecipe=null;
-function blank(){return {products:[],recipes:[],suppliers:[],history:[]}}
+function blank(){
+ return {
+   products:[],
+   recipes:[],
+   suppliers:[],
+   history:[],
+   stockMovements:[]
+ };
+}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){return blank()}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db));}
+function save(){
+ try {
+   localStorage.setItem(KEY, JSON.stringify(db));
+   return true;
+ } catch(error) {
+   alert(
+     "Attention : impossible de sauvegarder les données. " +
+     "L'espace de stockage est peut-être plein. " +
+     "Exportez immédiatement une sauvegarde."
+   );
+   console.error("Erreur de sauvegarde :", error);
+   return false;
+ }
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){return (Number(n)||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DH'}
 function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function go(p){page=p;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>go(b.dataset.page));
 function header(title,desc,action=''){return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${desc}</div></div>${action}</div>`}
-function render(){const m=document.getElementById('main');({dashboard:dash,products:productsPage,recipes:recipesPage,costs:costsPage,stock:stockPage,suppliers:suppliersPage,history:historyPage}[page]||dash)();}
+function render(){
+ const pages = {
+   dashboard: dash,
+   products: productsPage,
+   recipes: recipesPage,
+   costs: costsPage,
+   stock: stockPage,
+   suppliers: suppliersPage,
+   history: historyPage,
+   websearch: webSearchPage
+ };
+
+ const currentPage = pages[page] || dash;
+ currentPage();
+
+ document.querySelectorAll('.nav').forEach(button => {
+   button.classList.toggle(
+     'active',
+     button.dataset.page === page
+   );
+ });
+}
 function dash(){document.getElementById('main').innerHTML=header('Tableau de bord','Bienvenue dans votre espace professionnel ECOMAB PRO.')+`<div class="cards"><div class="stat"><span>Matières premières</span><strong>${db.products.length}</strong></div><div class="stat"><span>Fiches recettes</span><strong>${db.recipes.length}</strong></div><div class="stat"><span>Fournisseurs</span><strong>${db.suppliers.length}</strong></div><div class="stat"><span>Alertes stock bas</span><strong>${db.products.filter(p=>p.stock!==''&&Number(p.stock)<=Number(p.alert||0)).length}</strong></div></div><div class="grid2"><section class="panel"><h2>Accès rapide</h2><div class="toolbar"><button class="btn" onclick="go('products')">＋ Ajouter une matière</button><button class="btn secondary" onclick="go('recipes')">＋ Créer une recette</button></div><p class="sub">Centralisez vos ingrédients, fiches techniques et coûts de production dans un seul espace.</p></section><section class="panel"><h2>État des données</h2><p>Historique des prix : <b>${db.history.length}</b> enregistrement(s)</p><p>Recettes enregistrées : <b>${db.recipes.length}</b></p><p>Produits référencés : <b>${db.products.length}</b></p></section></div><div class="notice">Version de démarrage : les données sont enregistrées dans ce navigateur sur cet appareil. Utilisez « Sauvegarder » pour exporter une copie JSON et la transférer vers un autre appareil.</div>`}
 function productsPage(){document.getElementById('main').innerHTML=header('Matières premières','Catalogue, prix d’achat, unités, photos et informations techniques.',`<button class="btn" onclick="productForm()">＋ Nouveau produit</button>`)+`<div class="toolbar"><input class="search" id="psearch" placeholder="Rechercher un produit…" oninput="filterProducts()"><select id="pcat" onchange="filterProducts()"><option value="">Toutes les familles</option>${[...new Set(db.products.map(p=>p.category).filter(Boolean))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="panel tablewrap"><table><thead><tr><th>Produit</th><th>Famille</th><th>Prix d'achat</th><th>Unité</th><th>Stock</th><th>Actions</th></tr></thead><tbody id="productRows">${productRows(db.products)}</tbody></table></div>`}
 function productRows(arr){return arr.length?arr.map(p=>`<tr><td>${p.photo?`<img class="photo" src="${p.photo}" alt="">`:''}<strong>${esc(p.name)}</strong><div class="muted">${esc(p.brand||'')}</div></td><td>${esc(p.category||'—')}</td><td>${money(p.price)}</td><td>${esc(p.unit)}</td><td>${p.stock===''?'—':esc(p.stock)+' '+esc(p.unit)}</td><td><div class="actions"><button class="btn secondary small" onclick="productForm('${p.id}')">Modifier</button><button class="btn danger small" onclick="delProduct('${p.id}')">×</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Aucun produit. Ajoutez votre première matière première.</td></tr>`}
@@ -104,7 +146,61 @@ function quickSearch(q){
  window.open('https://duckduckgo.com/?q='+encodeURIComponent(q),'_blank');
 }
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ecomab-pro-sauvegarde.json';a.click();URL.revokeObjectURL(a.href)}
-function importData(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let d=JSON.parse(reader.result);if(!Array.isArray(d.products)||!Array.isArray(d.recipes))throw Error();db={...blank(),...d};save();alert('Sauvegarde importée avec succès.');go('dashboard')}catch(err){alert('Fichier de sauvegarde invalide.')}};reader.readAsText(file);e.target.value=''}
-if('serviceWorker' in navigator && location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+
+function importData(e){
+ const file = e.target.files[0];
+ if(!file) return;
+
+ const reader = new FileReader();
+
+ reader.onload = () => {
+   try {
+     const d = JSON.parse(reader.result);
+
+     if(
+       !d ||
+       !Array.isArray(d.products) ||
+       !Array.isArray(d.recipes) ||
+       !Array.isArray(d.suppliers) ||
+       !Array.isArray(d.history)
+     ){
+       throw new Error("Format invalide");
+     }
+
+     const confirmImport = confirm(
+       "Importer cette sauvegarde ?\n" +
+       "Les données actuelles seront remplacées."
+     );
+
+     if(!confirmImport) return;
+
+     const previousDB = db;
+
+     db = {
+       products: d.products,
+       recipes: d.recipes,
+       suppliers: d.suppliers,
+       history: d.history
+     };
+
+     if(!save()){
+       db = previousDB;
+       throw new Error("Échec de sauvegarde");
+     }
+
+     alert("Sauvegarde importée avec succès !");
+     go("dashboard");
+
+   } catch(error) {
+     alert("Erreur : fichier invalide ou importation impossible.");
+     console.error(error);
+   } finally {
+     e.target.value = "";
+   }
+ };
+
+ reader.readAsText(file);
+}
+
 render();
 </script></body></html>
